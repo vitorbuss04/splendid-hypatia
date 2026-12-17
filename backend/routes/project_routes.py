@@ -847,6 +847,11 @@ def export_pdf(
     type: str = Query("client", pattern="^(client|technical)$"),
     disposition: str = Query("inline", pattern="^(inline|attachment)$"),
     token: Optional[str] = Query(None),
+    show_item_prices: Optional[bool] = Query(None),
+    show_material: Optional[bool] = Query(None),
+    show_print_time: Optional[bool] = Query(None),
+    bom_display: Optional[str] = Query(None, pattern="^(hidden|included|priced)$"),
+    labor_display: Optional[str] = Query(None, pattern="^(hidden|included|priced)$"),
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db)
 ):
@@ -874,12 +879,26 @@ def export_pdf(
         "pix_key": current_user.pix_key,
         "default_payment_terms": current_user.default_payment_terms,
         "default_warranty_terms": current_user.default_warranty_terms,
+        "pdf_show_item_prices": bool(getattr(current_user, "pdf_show_item_prices", False)),
+        "pdf_show_material": bool(getattr(current_user, "pdf_show_material", False)),
+        "pdf_show_print_time": bool(getattr(current_user, "pdf_show_print_time", False)),
+        "pdf_bom_display": getattr(current_user, "pdf_bom_display", None) or "hidden",
+        "pdf_labor_display": getattr(current_user, "pdf_labor_display", None) or "hidden",
+    }
+
+    pdf_options = {
+        "show_item_prices": show_item_prices if show_item_prices is not None else user_dict["pdf_show_item_prices"],
+        "show_material": show_material if show_material is not None else user_dict["pdf_show_material"],
+        "show_print_time": show_print_time if show_print_time is not None else user_dict["pdf_show_print_time"],
+        "bom_display": bom_display if bom_display is not None else user_dict["pdf_bom_display"],
+        "labor_display": labor_display if labor_display is not None else user_dict["pdf_labor_display"],
     }
     
     pdf_buffer = build_pdf_document(
         project_data=proj_resp.model_dump(),
         user_data=user_dict,
-        doc_type=type
+        doc_type=type,
+        pdf_options=pdf_options,
     )
 
     filename_suffix = "orcamento" if type == "client" else "ficha_producao"

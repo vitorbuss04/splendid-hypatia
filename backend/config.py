@@ -33,3 +33,13 @@ DEFAULT_SECRET = "dev_secret_key_super_safe_67890_minimum_32_characters"
 SECRET_KEY = os.getenv("SECRET_KEY", DEFAULT_SECRET)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
+
+
+def get_server_gemini_api_key() -> str:
+    """Returns server-level Gemini API key from environment if configured."""
+    return (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+
+
+def get_gemini_model() -> str:
+    """Returns the Gemini vision model name configured for slicer image parsing."""
+    return (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"

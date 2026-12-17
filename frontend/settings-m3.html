@@ -392,6 +392,109 @@
                     </div>
                 </md-outlined-card>
 
+                <!-- SECTION D: Padrão Anti-Questionamento do Orçamento Comercial (PDF) -->
+                <md-elevated-card class="card-pad" aria-label="Padrão do PDF Comercial">
+                    <div class="col" style="gap: 16px;">
+                        <div class="row-between">
+                            <div class="col" style="gap: 4px;">
+                                <div class="row" style="gap: 10px;">
+                                    <md-icon style="color: var(--md-sys-color-primary);" aria-hidden="true">picture_as_pdf</md-icon>
+                                    <h2 class="md-typescale-title-medium" style="margin: 0;">Orçamento Comercial (PDF) — Modo Anti-Questionamento</h2>
+                                </div>
+                                <span class="md-typescale-body-small muted-text">Por padrão, o PDF do cliente sai no modo <strong>Pacote Fechado</strong> (ocultando horas, material e custos internos). A Ficha Técnica interna continua completa.</span>
+                            </div>
+                            <md-text-button type="button" id="btn-pdf-shielded-preset">
+                                <md-icon slot="icon">shield</md-icon>
+                                Modo Blindado
+                            </md-text-button>
+                        </div>
+
+                        <md-divider></md-divider>
+
+                        <div class="grid-3col" style="gap: 12px;">
+                            <label class="surface-subbox" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 14px; cursor: pointer; gap: 12px;">
+                                <div class="col" style="gap: 2px;">
+                                    <span class="md-typescale-label-large">Preço por Item</span>
+                                    <span class="md-typescale-body-small muted-text">Ratear margem e exibir valor unitário/subtotal por peça</span>
+                                </div>
+                                <md-switch id="pref-pdf-show-item-prices" icons show-only-selected-icon aria-label="Exibir preço por item no PDF comercial"></md-switch>
+                            </label>
+
+                            <label class="surface-subbox" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 14px; cursor: pointer; gap: 12px;">
+                                <div class="col" style="gap: 2px;">
+                                    <span class="md-typescale-label-large">Exibir Material</span>
+                                    <span class="md-typescale-body-small muted-text">Mostrar coluna de polímero (PLA, PETG, etc.)</span>
+                                </div>
+                                <md-switch id="pref-pdf-show-material" icons show-only-selected-icon aria-label="Exibir nome do material no PDF comercial"></md-switch>
+                            </label>
+
+                            <label class="surface-subbox" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 14px; cursor: pointer; gap: 12px;">
+                                <div class="col" style="gap: 2px;">
+                                    <span class="md-typescale-label-large">Exibir Tempo</span>
+                                    <span class="md-typescale-body-small muted-text">Mostrar coluna de horas estimadas de impressão</span>
+                                </div>
+                                <md-switch id="pref-pdf-show-print-time" icons show-only-selected-icon aria-label="Exibir tempo de impressão no PDF comercial"></md-switch>
+                            </label>
+                        </div>
+
+                        <div class="grid-2col" style="gap: 16px;">
+                            <md-outlined-select id="pref-pdf-bom-display" name="pdf_bom_display" label="Componentes &amp; Acessórios (BOM) no PDF" menu-positioning="popover" value="hidden">
+                                <md-select-option value="hidden" selected><div slot="headline">Ocultar (Diluído no Total — Recomendado)</div></md-select-option>
+                                <md-select-option value="included"><div slot="headline">Listar como "Incluso" (Sem preços)</div></md-select-option>
+                                <md-select-option value="priced"><div slot="headline">Exibir com Valor Comercial Rateado</div></md-select-option>
+                            </md-outlined-select>
+
+                            <md-outlined-select id="pref-pdf-labor-display" name="pdf_labor_display" label="Serviços CAD &amp; Pós-Processo no PDF" menu-positioning="popover" value="hidden">
+                                <md-select-option value="hidden" selected><div slot="headline">Ocultar (Diluído no Total — Recomendado)</div></md-select-option>
+                                <md-select-option value="included"><div slot="headline">Listar como "Incluso" (Sem horas)</div></md-select-option>
+                                <md-select-option value="priced"><div slot="headline">Exibir com Valor Comercial (Sem horas)</div></md-select-option>
+                            </md-outlined-select>
+                        </div>
+                    </div>
+                </md-elevated-card>
+
+                <!-- SECTION E: Inteligência Artificial (Google Gemini) -->
+                <md-outlined-card class="card-pad" aria-label="Configuração de Inteligência Artificial">
+                    <div class="col" style="gap: 16px;">
+                        <div class="row-between">
+                            <div class="col" style="gap: 4px;">
+                                <div class="row" style="gap: 10px;">
+                                    <md-icon style="color: var(--md-sys-color-primary);" aria-hidden="true">auto_awesome</md-icon>
+                                    <h2 class="md-typescale-title-medium" style="margin: 0;">Inteligência Artificial (Leitura de Prints do Fatiador)</h2>
+                                </div>
+                                <span class="md-typescale-body-small muted-text">Opcional. Permite colar capturas de tela do Bambu Studio, OrcaSlicer, PrusaSlicer ou Cura na calculadora para criar placas automaticamente. Se deixado em branco, usa a variável <code>GEMINI_API_KEY</code> do servidor quando configurada.</span>
+                            </div>
+                            <span id="pref-ai-status-pill" class="m3-status-pill">Não configurado</span>
+                        </div>
+
+                        <md-divider></md-divider>
+
+                        <div class="row" style="gap: 10px; align-items: flex-start; flex-wrap: wrap;">
+                            <div style="flex: 1 1 320px; min-width: 0;">
+                                <md-outlined-text-field
+                                    id="pref-gemini-key"
+                                    name="gemini_api_key"
+                                    type="password"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                    autocapitalize="none"
+                                    spellcheck="false"
+                                    label="Chave da API Google Gemini (Opcional)"
+                                    placeholder="Cole sua chave da API Gemini">
+                                    <md-icon slot="leading-icon">key</md-icon>
+                                    <md-icon-button id="btn-toggle-gemini-key" slot="trailing-icon" type="button" aria-label="Mostrar ou ocultar chave Gemini" title="Mostrar ou ocultar chave">
+                                        <md-icon id="icon-toggle-gemini-key">visibility</md-icon>
+                                    </md-icon-button>
+                                </md-outlined-text-field>
+                            </div>
+                            <md-outlined-button type="button" id="btn-clear-gemini-key" style="margin-top: 6px;" hidden>
+                                <md-icon slot="icon">delete</md-icon>
+                                Remover Chave
+                            </md-outlined-button>
+                        </div>
+                    </div>
+                </md-outlined-card>
+
                 <!-- Action Footer -->
                 <div class="row-between" style="justify-content: flex-end; gap: 12px;">
                     <md-outlined-button type="button" id="btn-revert-preferences">
@@ -622,6 +725,36 @@
             document.getElementById('pref-post-rate').value = String(u.default_post_rate ?? 30);
             document.getElementById('pref-payment-terms').value = u.default_payment_terms || '';
             document.getElementById('pref-warranty-terms').value = u.default_warranty_terms || '';
+            document.getElementById('pref-pdf-show-item-prices').selected = Boolean(u.pdf_show_item_prices);
+            document.getElementById('pref-pdf-show-material').selected = Boolean(u.pdf_show_material);
+            document.getElementById('pref-pdf-show-print-time').selected = Boolean(u.pdf_show_print_time);
+            document.getElementById('pref-pdf-bom-display').value = u.pdf_bom_display || 'hidden';
+            document.getElementById('pref-pdf-labor-display').value = u.pdf_labor_display || 'hidden';
+
+            const geminiInput = document.getElementById('pref-gemini-key');
+            const aiPill = document.getElementById('pref-ai-status-pill');
+            const clearGeminiBtn = document.getElementById('btn-clear-gemini-key');
+            if (geminiInput) {
+                geminiInput.value = '';
+                geminiInput.placeholder = u.has_gemini_api_key
+                    ? `Chave salva (${u.gemini_api_key_masked || '••••'}) — digite apenas para substituir`
+                    : 'Cole sua chave da API Gemini';
+            }
+            if (clearGeminiBtn) {
+                clearGeminiBtn.hidden = !u.has_gemini_api_key;
+            }
+            if (aiPill) {
+                if (u.has_gemini_api_key) {
+                    aiPill.textContent = 'Chave pessoal ativa';
+                    aiPill.className = 'm3-status-pill completed';
+                } else if (u.server_gemini_configured) {
+                    aiPill.textContent = 'Ativo via servidor (.env)';
+                    aiPill.className = 'm3-status-pill quoted';
+                } else {
+                    aiPill.textContent = 'Não configurado';
+                    aiPill.className = 'm3-status-pill';
+                }
+            }
         }
 
         // ---------------------------------------------------------------------
@@ -763,6 +896,42 @@
                 }
             });
 
+            // Shielded PDF preset button
+            document.getElementById('btn-pdf-shielded-preset')?.addEventListener('click', () => {
+                const swItemPrices = document.getElementById('pref-pdf-show-item-prices');
+                const swMaterial = document.getElementById('pref-pdf-show-material');
+                const swPrintTime = document.getElementById('pref-pdf-show-print-time');
+                const selBom = document.getElementById('pref-pdf-bom-display');
+                const selLabor = document.getElementById('pref-pdf-labor-display');
+                if (swItemPrices) swItemPrices.selected = false;
+                if (swMaterial) swMaterial.selected = false;
+                if (swPrintTime) swPrintTime.selected = false;
+                if (selBom) selBom.value = 'hidden';
+                if (selLabor) selLabor.value = 'hidden';
+                showSnackbar('Modo Blindado aplicado. Clique em Salvar Preferências para confirmar.', 'shield');
+            });
+
+            // Gemini API Key visibility toggle & clear button
+            document.getElementById('btn-toggle-gemini-key')?.addEventListener('click', () => {
+                const input = document.getElementById('pref-gemini-key');
+                const icon = document.getElementById('icon-toggle-gemini-key');
+                if (!input) return;
+                const isPwd = input.type === 'password';
+                input.type = isPwd ? 'text' : 'password';
+                if (icon) icon.textContent = isPwd ? 'visibility_off' : 'visibility';
+            });
+
+            document.getElementById('btn-clear-gemini-key')?.addEventListener('click', async () => {
+                try {
+                    const updated = await API.auth.updatePreferences({ gemini_api_key: '' });
+                    currentUser = updated;
+                    populateSettingsForm(updated);
+                    showSnackbar('Chave pessoal Gemini removida.', 'delete');
+                } catch (err) {
+                    showSnackbar(err?.message || 'Erro ao remover chave Gemini.', 'error');
+                }
+            });
+
             // Save Preferences Submit
             const formSettings = document.getElementById('form-settings');
             const saveBtn = document.getElementById('btn-save-preferences');
@@ -795,15 +964,26 @@
                     default_post_rate: Math.max(0, parseFloat(document.getElementById('pref-post-rate').value || 30) || 0),
                     default_payment_terms: document.getElementById('pref-payment-terms').value.trim() || null,
                     default_warranty_terms: document.getElementById('pref-warranty-terms').value.trim() || null,
+                    pdf_show_item_prices: Boolean(document.getElementById('pref-pdf-show-item-prices')?.selected),
+                    pdf_show_material: Boolean(document.getElementById('pref-pdf-show-material')?.selected),
+                    pdf_show_print_time: Boolean(document.getElementById('pref-pdf-show-print-time')?.selected),
+                    pdf_bom_display: document.getElementById('pref-pdf-bom-display')?.value || 'hidden',
+                    pdf_labor_display: document.getElementById('pref-pdf-labor-display')?.value || 'hidden',
                     theme_mode: activeTheme.themeMode,
                     theme_seed_color: activeTheme.seedColor,
                 };
+
+                const newGeminiKey = (document.getElementById('pref-gemini-key')?.value || '').trim();
+                if (newGeminiKey) {
+                    payload.gemini_api_key = newGeminiKey;
+                }
 
                 if (saveBtn) saveBtn.disabled = true;
                 try {
                     const updated = await API.auth.updatePreferences(payload);
                     currentUser = updated;
                     updateUserProfile(updated);
+                    populateSettingsForm(updated);
                     showSnackbar('Preferências salvas com sucesso!', 'check_circle');
                 } catch (err) {
                     errText.textContent = err.message || 'Erro ao salvar preferências.';

@@ -33,6 +33,14 @@ class User(Base):
     theme_seed_color = Column(String(20), nullable=False, default="#2563EB")
     profile_photo = Column(Text, nullable=True)
 
+    # Commercial PDF display defaults (anti-questioning defaults by default)
+    pdf_show_item_prices = Column(Boolean, nullable=False, default=False)
+    pdf_show_material = Column(Boolean, nullable=False, default=False)
+    pdf_show_print_time = Column(Boolean, nullable=False, default=False)
+    pdf_bom_display = Column(String(20), nullable=False, default="hidden")  # hidden, included, priced
+    pdf_labor_display = Column(String(20), nullable=False, default="hidden")  # hidden, included, priced
+    gemini_api_key = Column(String(500), nullable=True)
+
     created_at = Column(DateTime, default=get_utc_now)
 
     # Relationships

@@ -3393,6 +3393,16 @@ function populateSettingsForm() {
     document.getElementById('pref-post-rate').value = u.default_post_rate ?? 30;
     document.getElementById('pref-payment-terms').value = u.default_payment_terms || '';
     document.getElementById('pref-warranty-terms').value = u.default_warranty_terms || '';
+    const elItemPrices = document.getElementById('pref-pdf-show-item-prices');
+    if (elItemPrices) elItemPrices.checked = Boolean(u.pdf_show_item_prices);
+    const elShowMat = document.getElementById('pref-pdf-show-material');
+    if (elShowMat) elShowMat.checked = Boolean(u.pdf_show_material);
+    const elShowTime = document.getElementById('pref-pdf-show-print-time');
+    if (elShowTime) elShowTime.checked = Boolean(u.pdf_show_print_time);
+    const elBom = document.getElementById('pref-pdf-bom-display');
+    if (elBom) elBom.value = u.pdf_bom_display || 'hidden';
+    const elLabor = document.getElementById('pref-pdf-labor-display');
+    if (elLabor) elLabor.value = u.pdf_labor_display || 'hidden';
 }
 
 async function handleSavePreferences(e) {
@@ -3411,6 +3421,11 @@ async function handleSavePreferences(e) {
         default_post_rate: parseLocaleFloat(document.getElementById('pref-post-rate').value, 30),
         default_payment_terms: document.getElementById('pref-payment-terms')?.value.trim() || null,
         default_warranty_terms: document.getElementById('pref-warranty-terms')?.value.trim() || null,
+        pdf_show_item_prices: Boolean(document.getElementById('pref-pdf-show-item-prices')?.checked),
+        pdf_show_material: Boolean(document.getElementById('pref-pdf-show-material')?.checked),
+        pdf_show_print_time: Boolean(document.getElementById('pref-pdf-show-print-time')?.checked),
+        pdf_bom_display: document.getElementById('pref-pdf-bom-display')?.value || 'hidden',
+        pdf_labor_display: document.getElementById('pref-pdf-labor-display')?.value || 'hidden',
     };
 
     try {

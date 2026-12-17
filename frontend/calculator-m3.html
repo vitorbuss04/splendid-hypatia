@@ -326,6 +326,43 @@
             border-color: var(--md-sys-color-primary);
             background-color: var(--md-sys-color-primary-container);
         }
+
+        /* AI Plate Image Paste Zone */
+        .ai-paste-zone {
+            border: 2px dashed var(--md-sys-color-outline);
+            border-radius: var(--md-sys-shape-corner-large);
+            background-color: var(--md-sys-color-surface-container);
+            padding: 20px 16px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            outline: none;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .ai-paste-zone:focus-visible,
+        .ai-paste-zone.dragover {
+            border-color: var(--md-sys-color-primary);
+            background-color: var(--md-sys-color-primary-container);
+        }
+
+        .ai-preview-img {
+            max-width: 100%;
+            max-height: 220px;
+            object-fit: contain;
+            border-radius: var(--md-sys-shape-corner-small);
+            border: 1px solid var(--md-sys-color-outline-variant);
+            background-color: var(--md-sys-color-surface-container-lowest);
+        }
+
+        #ai-plate-error-box[hidden],
+        #ai-key-setup-banner[hidden],
+        #ai-preview-card[hidden],
+        #ai-analysis-progress[hidden] {
+            display: none;
+        }
     </style>
 </head>
 <body class="m3-page-loading">
@@ -528,12 +565,19 @@
                     <!-- 2. Hybrid Slicer File Upload Dropzone (.3MF & .GCODE) -->
                     <md-outlined-card class="card-pad calc-section">
                         <div class="col" style="gap: 14px;">
-                            <div class="col" style="gap: 4px;">
-                                <div class="row" style="gap: 10px;">
-                                    <md-icon style="color: var(--md-sys-color-primary);" aria-hidden="true">cloud_upload</md-icon>
-                                    <h2 class="md-typescale-title-medium" style="margin: 0;">Importar Arquivos do Fatiador (Individual ou Lote)</h2>
+                            <div class="row-between">
+                                <div class="col" style="gap: 4px;">
+                                    <div class="row" style="gap: 10px;">
+                                        <md-icon style="color: var(--md-sys-color-primary);" aria-hidden="true">cloud_upload</md-icon>
+                                        <h2 class="md-typescale-title-medium" style="margin: 0;">Importar Arquivos do Fatiador (Individual ou Lote)</h2>
+                                    </div>
+                                    <span class="md-typescale-body-small muted-text">Detecção automática de múltiplas placas, tempo de impressão, gramatura e combinação inteligente com seu estoque de filamentos</span>
                                 </div>
-                                <span class="md-typescale-body-small muted-text">Detecção automática de múltiplas placas, tempo de impressão, gramatura e combinação inteligente com seu estoque de filamentos</span>
+
+                                <md-filled-tonal-button type="button" id="btn-import-ai-image" title="Colar imagem da estimativa do fatiador para preencher com IA">
+                                    <md-icon slot="icon">auto_awesome</md-icon>
+                                    Colar Print (IA)
+                                </md-filled-tonal-button>
                             </div>
 
                             <div id="dropzone" class="m3-dropzone">
@@ -577,10 +621,16 @@
                                     <span class="md-typescale-body-small muted-text">Adicione uma ou múltiplas placas com impressoras, filamentos, purga e margens de falha independentes</span>
                                 </div>
 
-                                <md-filled-tonal-button type="button" id="btn-open-batch-global" title="Calculadora de Lotes e Cópias">
-                                    <md-icon slot="icon">calculate</md-icon>
-                                    Multiplicar / Lote
-                                </md-filled-tonal-button>
+                                <div class="row-wrap" style="gap: 8px;">
+                                    <md-filled-tonal-button type="button" id="btn-create-plate-ai" title="Criar placa automaticamente colando um print da estimativa do fatiador com IA">
+                                        <md-icon slot="icon">auto_awesome</md-icon>
+                                        Criar Placa com IA
+                                    </md-filled-tonal-button>
+                                    <md-filled-tonal-button type="button" id="btn-open-batch-global" title="Calculadora de Lotes e Cópias">
+                                        <md-icon slot="icon">calculate</md-icon>
+                                        Multiplicar / Lote
+                                    </md-filled-tonal-button>
+                                </div>
                             </div>
 
                             <md-divider></md-divider>
@@ -907,6 +957,102 @@
         </main>
     </div>
 
+    <!-- ================= DIALOG: AI PLATE CREATOR (CLIPBOARD / IMAGE) ================= -->
+    <md-dialog id="dialog-ai-plate" aria-label="Criar Placa com IA a partir de Imagem">
+        <md-icon slot="icon" style="color: var(--md-sys-color-primary);">auto_awesome</md-icon>
+        <div slot="headline" id="ai-plate-dialog-title">Criar Placa com IA</div>
+
+        <div slot="content" class="col" style="min-width: min(500px, 85vw); gap: 14px; padding-top: 8px;">
+            <span class="md-typescale-body-small muted-text">
+                Cole um print da estimativa do fatiador (Bambu Studio, OrcaSlicer, PrusaSlicer, Cura...) para extrair e preencher tempo e filamento automaticamente.
+            </span>
+
+            <!-- Optional Inline Gemini API Key Setup Banner (shown when neither server nor user has a key) -->
+            <div id="ai-key-setup-banner" class="surface-subbox" style="gap: 10px; padding: 12px 14px;" hidden>
+                <div class="row" style="gap: 8px;">
+                    <md-icon style="color: var(--md-sys-color-tertiary);">key</md-icon>
+                    <span class="md-typescale-label-large">Chave Gemini API não configurada</span>
+                </div>
+                <span class="md-typescale-body-small muted-text">
+                    Configure sua chave gratuita do Google AI Studio aqui ou nas Configurações da oficina (ou defina <code>GEMINI_API_KEY</code> no servidor).
+                </span>
+                <div class="row" style="gap: 8px; align-items: center;">
+                    <div style="flex: 1; min-width: 0;">
+                        <md-outlined-text-field
+                            id="ai-inline-gemini-key"
+                            type="password"
+                            autocomplete="off"
+                            label="Chave da API Gemini"
+                            placeholder="Cole sua chave da API Gemini">
+                        </md-outlined-text-field>
+                    </div>
+                    <md-filled-tonal-button type="button" id="ai-inline-save-key-btn">
+                        Salvar
+                    </md-filled-tonal-button>
+                </div>
+                <div class="row" style="justify-content: flex-end;">
+                    <md-text-button href="/settings">Abrir Configurações</md-text-button>
+                </div>
+            </div>
+
+            <md-outlined-text-field
+                id="ai-plate-name-input"
+                label="Nome da Placa (Opcional)"
+                placeholder="Ex: Suporte Principal (deixe vazio para automático)">
+                <md-icon slot="leading-icon">label</md-icon>
+            </md-outlined-text-field>
+
+            <!-- Error Banner -->
+            <div id="ai-plate-error-box" class="surface-subbox" style="background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); border-color: transparent; padding: 12px 14px;" role="alert" aria-live="assertive" hidden>
+                <div class="row" style="gap: 8px; align-items: flex-start;">
+                    <md-icon style="flex-shrink: 0;">error</md-icon>
+                    <span id="ai-plate-error-text" class="md-typescale-body-medium">Erro ao analisar imagem.</span>
+                </div>
+            </div>
+
+            <!-- Clipboard Paste Zone -->
+            <div id="ai-paste-dropzone" class="ai-paste-zone" tabindex="0" aria-label="Área para colar imagem da estimativa do fatiador">
+                <div class="dropzone-icon-wrap" aria-hidden="true">
+                    <md-icon class="filled" style="font-size: 28px; width: 28px; height: 28px;">content_paste_go</md-icon>
+                </div>
+                <div class="col" style="gap: 4px; align-items: center;">
+                    <span class="md-typescale-title-small">Cole uma captura de tela do fatiador</span>
+                    <span class="md-typescale-body-small muted-text" style="max-width: 420px;">
+                        Clique no botão abaixo ou pressione <strong>Ctrl+V</strong>. Somente imagens são aceitas; imagens sem relação com impressão 3D retornarão erro.
+                    </span>
+                </div>
+
+                <div class="row-wrap" style="justify-content: center; gap: 8px; margin-top: 4px;">
+                    <md-filled-button type="button" id="ai-paste-clipboard-btn">
+                        <md-icon slot="icon">content_paste</md-icon>
+                        Colar da Área de Transferência
+                    </md-filled-button>
+                    <md-outlined-button type="button" id="ai-pick-image-btn">
+                        <md-icon slot="icon">image</md-icon>
+                        Selecionar Imagem
+                    </md-outlined-button>
+                </div>
+                <input type="file" id="ai-image-file-input" accept="image/png,image/jpeg,image/webp,image/gif,image/*" class="visually-hidden">
+            </div>
+
+            <!-- Image Preview & Analysis Progress -->
+            <div id="ai-preview-card" class="surface-subbox" style="gap: 10px; padding: 12px 14px;" hidden>
+                <div class="row-between">
+                    <span id="ai-analysis-status" class="md-typescale-label-large">Analisando imagem com IA...</span>
+                    <span id="ai-image-meta" class="md-typescale-label-small mono-num muted-text"></span>
+                </div>
+                <md-linear-progress id="ai-analysis-progress" indeterminate four-color hidden aria-label="Analisando imagem com Gemini IA"></md-linear-progress>
+                <div style="display: flex; justify-content: center;">
+                    <img id="ai-image-preview" class="ai-preview-img" alt="Prévia da imagem colada">
+                </div>
+            </div>
+        </div>
+
+        <div slot="actions">
+            <md-text-button type="button" id="ai-plate-close-btn">Fechar</md-text-button>
+        </div>
+    </md-dialog>
+
     <!-- ================= DIALOG: BATCH / MULTIPLIER CALCULATOR ================= -->
     <md-dialog id="dialog-batch" aria-label="Calculadora de Lotes e Cópias">
         <md-icon slot="icon">calculate</md-icon>
@@ -1157,6 +1303,12 @@
             analysis: null,
             currentLayer: 1,
             currentZ: 0.20,
+        };
+
+        const aiPlateState = {
+            targetPlateIdx: null,
+            isAnalyzing: false,
+            previewUrl: null,
         };
 
         const REASON_LABELS = {
@@ -1575,6 +1727,10 @@
                                         <md-icon>more_vert</md-icon>
                                     </md-icon-button>
                                     <md-menu id="plate-more-menu-${idx}" anchor="plate-more-btn-${idx}" positioning="popover">
+                                        <md-menu-item data-plate-action="fill-ai" data-idx="${idx}">
+                                            <md-icon slot="start">auto_awesome</md-icon>
+                                            <div slot="headline">Preencher com Print (IA)</div>
+                                        </md-menu-item>
                                         <md-menu-item data-plate-action="duplicate" data-idx="${idx}">
                                             <md-icon slot="start">content_copy</md-icon>
                                             <div slot="headline">Duplicar Placa</div>
@@ -1867,6 +2023,8 @@
                         e.stopPropagation();
                         const menu = document.getElementById(`plate-more-menu-${idx}`);
                         if (menu) menu.open = !menu.open;
+                    } else if (action === 'fill-ai') {
+                        openAiPlateDialog(idx);
                     } else if (action === 'failure') {
                         openFailureDialog(idx);
                     } else if (action === 'batch-single') {
@@ -2825,6 +2983,312 @@
         }
 
         // ---------------------------------------------------------------------
+        // 11.5 AI Slicer Image Plate Creator (Clipboard & Image Upload)
+        // ---------------------------------------------------------------------
+        function setAiPlateError(msg) {
+            const box = document.getElementById('ai-plate-error-box');
+            const text = document.getElementById('ai-plate-error-text');
+            if (!box || !text) return;
+            box.hidden = !msg;
+            if (msg) text.textContent = msg;
+        }
+
+        function updateAiKeyBannerVisibility() {
+            const banner = document.getElementById('ai-key-setup-banner');
+            if (!banner) return;
+            const available = Boolean(state.user?.ai_available);
+            banner.hidden = available;
+        }
+
+        function clearAiPreview() {
+            if (aiPlateState.previewUrl) {
+                URL.revokeObjectURL(aiPlateState.previewUrl);
+                aiPlateState.previewUrl = null;
+            }
+            const card = document.getElementById('ai-preview-card');
+            const img = document.getElementById('ai-image-preview');
+            const prog = document.getElementById('ai-analysis-progress');
+            if (card) card.hidden = true;
+            if (img) img.removeAttribute('src');
+            if (prog) prog.hidden = true;
+        }
+
+        function setAiAnalyzingState(busy, statusText = 'Analisando imagem com IA...') {
+            aiPlateState.isAnalyzing = busy;
+            const pasteBtn = document.getElementById('ai-paste-clipboard-btn');
+            const pickBtn = document.getElementById('ai-pick-image-btn');
+            const prog = document.getElementById('ai-analysis-progress');
+            if (pasteBtn) pasteBtn.disabled = busy;
+            if (pickBtn) pickBtn.disabled = busy;
+            if (prog) prog.hidden = !busy;
+            setText('ai-analysis-status', statusText);
+        }
+
+        function openAiPlateDialog(targetIdx = null) {
+            aiPlateState.targetPlateIdx = (targetIdx !== null && targetIdx >= 0) ? targetIdx : null;
+            const titleEl = document.getElementById('ai-plate-dialog-title');
+            if (titleEl) {
+                if (aiPlateState.targetPlateIdx !== null && state.currentPlates[aiPlateState.targetPlateIdx]) {
+                    const p = state.currentPlates[aiPlateState.targetPlateIdx];
+                    titleEl.textContent = `Preencher Placa com IA — #${aiPlateState.targetPlateIdx + 1} ${p.name || 'Placa'}`;
+                } else {
+                    titleEl.textContent = 'Criar Placa com IA';
+                }
+            }
+
+            const nameInp = document.getElementById('ai-plate-name-input');
+            if (nameInp) {
+                if (aiPlateState.targetPlateIdx !== null && state.currentPlates[aiPlateState.targetPlateIdx]) {
+                    nameInp.value = state.currentPlates[aiPlateState.targetPlateIdx].name || '';
+                } else {
+                    nameInp.value = '';
+                }
+            }
+
+            setAiPlateError('');
+            clearAiPreview();
+            setAiAnalyzingState(false, 'Aguardando imagem...');
+            updateAiKeyBannerVisibility();
+
+            const dlg = document.getElementById('dialog-ai-plate');
+            dlg?.show();
+            queueMicrotask(() => document.getElementById('ai-paste-dropzone')?.focus());
+        }
+
+        function findBestMatchingPrinter(printers, detectedPrinterName = '') {
+            if (!printers || printers.length === 0) return null;
+            const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const target = norm(detectedPrinterName);
+            if (target) {
+                for (const p of printers) {
+                    const pn = norm(p.name);
+                    const pm = norm(p.model);
+                    if ((pn && (pn.includes(target) || target.includes(pn))) || (pm && (pm.includes(target) || target.includes(pm)))) {
+                        return p;
+                    }
+                }
+            }
+            return printers[0];
+        }
+
+        function extensionFromImageMime(mimeType = '') {
+            const m = String(mimeType).toLowerCase();
+            if (m.includes('jpeg') || m.includes('jpg')) return 'clipboard-image.jpg';
+            if (m.includes('webp')) return 'clipboard-image.webp';
+            if (m.includes('gif')) return 'clipboard-image.gif';
+            return 'clipboard-image.png';
+        }
+
+        async function processAiPlateImage(blob, filename = 'clipboard-image.png') {
+            if (aiPlateState.isAnalyzing) return;
+
+            const mime = String(blob?.type || '').toLowerCase();
+            if (!blob || blob.size === 0 || (mime && !mime.startsWith('image/'))) {
+                setAiPlateError('Conteúdo inválido: só é possível enviar ou colar arquivos de imagem.');
+                showSnackbar('Só é possível colar imagens.', 'error');
+                return;
+            }
+
+            setAiPlateError('');
+            if (aiPlateState.previewUrl) {
+                URL.revokeObjectURL(aiPlateState.previewUrl);
+            }
+            aiPlateState.previewUrl = URL.createObjectURL(blob);
+
+            const previewCard = document.getElementById('ai-preview-card');
+            const previewImg = document.getElementById('ai-image-preview');
+            if (previewImg) previewImg.src = aiPlateState.previewUrl;
+            if (previewCard) previewCard.hidden = false;
+
+            const kb = Math.max(1, Math.round(blob.size / 1024));
+            setText('ai-image-meta', `${kb} KB · ${mime || 'image/png'}`);
+            setAiAnalyzingState(true, 'Analisando imagem com Gemini IA...');
+
+            try {
+                const res = await API.ai.parsePlateImage(blob, filename);
+                const aiPlates = res?.plates || [];
+                if (!aiPlates.length) {
+                    throw new Error('Nenhum dado de impressão 3D foi encontrado na imagem.');
+                }
+
+                const customName = (document.getElementById('ai-plate-name-input')?.value || '').trim();
+                const existingTarget = (aiPlateState.targetPlateIdx !== null)
+                    ? state.currentPlates[aiPlateState.targetPlateIdx]
+                    : null;
+
+                const builtPlates = aiPlates.map((aiP, i) => {
+                    const defaultIdx = (existingTarget && i === 0)
+                        ? (aiPlateState.targetPlateIdx + 1)
+                        : (state.currentPlates.length + i + 1);
+                    const resolvedName = (i === 0 && customName)
+                        ? customName
+                        : (aiP.name || (existingTarget && i === 0 ? existingTarget.name : null) || `Placa ${defaultIdx}`);
+
+                    const matchedPrinter = findBestMatchingPrinter(state.printers, aiP.printer_name || '');
+                    const printerId = (aiP.printer_name && matchedPrinter)
+                        ? matchedPrinter.id
+                        : (existingTarget && i === 0 ? existingTarget.printer_id : (matchedPrinter ? matchedPrinter.id : null));
+
+                    const hasFilamentHints = Boolean(aiP.filament_material || aiP.slicer_filament_profile);
+                    const matchedFil = hasFilamentHints
+                        ? findBestMatchingFilament(
+                            state.filaments,
+                            resolvedName,
+                            aiP.slicer_filament_profile || '',
+                            aiP.filament_material || '',
+                            ''
+                        )
+                        : (existingTarget && i === 0
+                            ? state.filaments.find(f => Number(f.id) === Number(existingTarget.filament_id)) || state.filaments[0] || null
+                            : (state.filaments[0] || null));
+
+                    const filamentId = matchedFil ? matchedFil.id : (existingTarget && i === 0 ? existingTarget.filament_id : null);
+
+                    return {
+                        ...(existingTarget && i === 0 ? existingTarget : {}),
+                        name: resolvedName,
+                        printer_id: printerId,
+                        filament_id: filamentId,
+                        custom_printer_hourly_rate: printerId
+                            ? null
+                            : ((existingTarget && i === 0 && existingTarget.custom_printer_hourly_rate != null)
+                                ? existingTarget.custom_printer_hourly_rate
+                                : 2.50),
+                        custom_filament_cost_per_g: filamentId
+                            ? null
+                            : ((existingTarget && i === 0 && existingTarget.custom_filament_cost_per_g != null)
+                                ? existingTarget.custom_filament_cost_per_g
+                                : 0.10),
+                        print_time_hours: Number(aiP.print_time_hours) || 0,
+                        part_weight_g: Number(aiP.part_weight_g) || 0,
+                        purge_weight_g: 0,
+                        slicer_filament_profile: aiP.slicer_filament_profile || (existingTarget && i === 0 ? existingTarget.slicer_filament_profile : null),
+                        failure_margin_percent: (existingTarget && i === 0 && existingTarget.failure_margin_percent != null)
+                            ? existingTarget.failure_margin_percent
+                            : (state.user?.default_failure_rate ?? 10),
+                        quantity: (existingTarget && i === 0 && existingTarget.quantity > 1)
+                            ? existingTarget.quantity
+                            : (Number(aiP.quantity) || 1),
+                        parts_per_plate: (existingTarget && i === 0) ? (existingTarget.parts_per_plate || 1) : 1,
+                        notes: (existingTarget && i === 0) ? (existingTarget.notes || '') : '',
+                    };
+                });
+
+                let focusIdx = 0;
+                if (existingTarget && aiPlateState.targetPlateIdx !== null) {
+                    state.currentPlates.splice(aiPlateState.targetPlateIdx, 1, ...builtPlates);
+                    focusIdx = aiPlateState.targetPlateIdx;
+                } else if (
+                    state.currentPlates.length === 1
+                    && !Number(state.currentPlates[0].print_time_hours)
+                    && !Number(state.currentPlates[0].part_weight_g)
+                    && !Number(state.currentPlates[0].purge_weight_g)
+                ) {
+                    state.currentPlates = builtPlates;
+                    focusIdx = 0;
+                } else {
+                    focusIdx = state.currentPlates.length;
+                    state.currentPlates = [...state.currentPlates, ...builtPlates];
+                }
+
+                const projNameInput = document.getElementById('proj-name');
+                if (projNameInput && !projNameInput.value.trim() && builtPlates[0]?.name && !/^placa\s*\d+$/i.test(builtPlates[0].name)) {
+                    projNameInput.value = builtPlates[0].name;
+                }
+
+                renderPlates();
+                document.getElementById('dialog-ai-plate')?.close();
+                clearAiPreview();
+
+                const targetCard = document.querySelector(`[data-plate-card="${focusIdx}"]`);
+                targetCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                const firstAi = aiPlates[0];
+                const timeStr = `${firstAi.hours}h ${String(firstAi.minutes).padStart(2, '0')}m`;
+                const weightStr = `${Number(firstAi.part_weight_g || 0).toFixed(2).replace('.', ',')} g`;
+                const slicerBadge = res.detected_slicer ? ` (${res.detected_slicer})` : '';
+                showSnackbar(
+                    builtPlates.length === 1
+                        ? `Placa preenchida com IA${slicerBadge}: ${timeStr} · ${weightStr}!`
+                        : `${builtPlates.length} placas preenchidas com IA${slicerBadge}!`,
+                    'auto_awesome'
+                );
+            } catch (err) {
+                const msg = err?.message || 'Não foi possível analisar esta imagem.';
+                setAiAnalyzingState(false, 'Falha na leitura da imagem');
+                setAiPlateError(msg);
+                showSnackbar(msg, 'error');
+                if (msg.toLowerCase().includes('gemini') && msg.toLowerCase().includes('chave')) {
+                    const banner = document.getElementById('ai-key-setup-banner');
+                    if (banner) banner.hidden = false;
+                }
+            } finally {
+                aiPlateState.isAnalyzing = false;
+                const pasteBtn = document.getElementById('ai-paste-clipboard-btn');
+                const pickBtn = document.getElementById('ai-pick-image-btn');
+                const prog = document.getElementById('ai-analysis-progress');
+                if (pasteBtn) pasteBtn.disabled = false;
+                if (pickBtn) pickBtn.disabled = false;
+                if (prog) prog.hidden = true;
+            }
+        }
+
+        async function handlePasteFromClipboardButton() {
+            if (aiPlateState.isAnalyzing) return;
+            setAiPlateError('');
+
+            if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+                setAiPlateError(
+                    'Leitura direta da área de transferência indisponível neste navegador/endereço. '
+                    + 'Clique na área tracejada abaixo e pressione Ctrl+V para colar sua imagem.'
+                );
+                showSnackbar('Use Ctrl+V na área de colagem.', 'info');
+                return;
+            }
+
+            try {
+                const clipboardItems = await navigator.clipboard.read();
+                let foundImageBlob = null;
+                let foundMime = 'image/png';
+
+                const preferredOrder = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+                for (const item of clipboardItems) {
+                    const types = Array.from(item.types || []);
+                    let imageType = preferredOrder.find(p => types.includes(p));
+                    if (!imageType) {
+                        imageType = types.find(t => t.toLowerCase().startsWith('image/'));
+                    }
+                    if (imageType) {
+                        foundImageBlob = await item.getType(imageType);
+                        foundMime = imageType;
+                        break;
+                    }
+                }
+
+                if (!foundImageBlob || foundImageBlob.size === 0) {
+                    setAiPlateError(
+                        'A área de transferência não contém uma imagem. Só é possível colar imagens (capturas de tela do fatiador).'
+                    );
+                    showSnackbar('Só é possível colar imagens da área de transferência.', 'error');
+                    return;
+                }
+
+                await processAiPlateImage(foundImageBlob, extensionFromImageMime(foundMime));
+            } catch (err) {
+                if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') {
+                    setAiPlateError(
+                        'Permissão para ler a área de transferência negada. Autorize no navegador ou pressione Ctrl+V com esta janela aberta.'
+                    );
+                    showSnackbar('Permissão negada — tente Ctrl+V.', 'error');
+                } else {
+                    const msg = err?.message || 'Erro ao acessar a área de transferência.';
+                    setAiPlateError(msg);
+                    showSnackbar(msg, 'error');
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------------
         // 13. Boot & Listeners
         // ---------------------------------------------------------------------
         function init() {
@@ -2918,6 +3382,121 @@
             });
             document.getElementById('btn-add-bom')?.addEventListener('click', addNewBomRow);
             document.getElementById('btn-open-batch-global')?.addEventListener('click', () => openBatchDialog(null));
+
+            // AI Plate Creator Dialog Listeners
+            document.getElementById('btn-create-plate-ai')?.addEventListener('click', () => openAiPlateDialog(null));
+            document.getElementById('btn-import-ai-image')?.addEventListener('click', () => openAiPlateDialog(null));
+            document.getElementById('ai-plate-close-btn')?.addEventListener('click', () => {
+                document.getElementById('dialog-ai-plate')?.close();
+                clearAiPreview();
+                setAiPlateError('');
+            });
+            document.getElementById('dialog-ai-plate')?.addEventListener('closed', () => {
+                clearAiPreview();
+                setAiPlateError('');
+                aiPlateState.targetPlateIdx = null;
+            });
+            document.getElementById('ai-paste-clipboard-btn')?.addEventListener('click', handlePasteFromClipboardButton);
+
+            const aiImgInput = document.getElementById('ai-image-file-input');
+            const aiPasteZone = document.getElementById('ai-paste-dropzone');
+            document.getElementById('ai-pick-image-btn')?.addEventListener('click', () => aiImgInput?.click());
+            aiImgInput?.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                if (!file.type || !file.type.toLowerCase().startsWith('image/')) {
+                    setAiPlateError('Arquivo inválido: selecione apenas uma imagem (PNG, JPG, WebP).');
+                    showSnackbar('Só é possível enviar arquivos de imagem.', 'error');
+                    return;
+                }
+                processAiPlateImage(file, file.name || 'imagem.png');
+            });
+
+            ['dragenter', 'dragover'].forEach(evt => {
+                aiPasteZone?.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    aiPasteZone.classList.add('dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                aiPasteZone?.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    aiPasteZone.classList.remove('dragover');
+                });
+            });
+            aiPasteZone?.addEventListener('drop', (e) => {
+                const file = e.dataTransfer?.files?.[0];
+                if (!file) return;
+                if (!file.type || !file.type.toLowerCase().startsWith('image/')) {
+                    setAiPlateError('Arquivo inválido: solte apenas arquivos de imagem (PNG, JPG, WebP).');
+                    showSnackbar('Só é possível enviar arquivos de imagem.', 'error');
+                    return;
+                }
+                processAiPlateImage(file, file.name || 'imagem.png');
+            });
+
+            document.addEventListener('paste', (e) => {
+                const aiDlg = document.getElementById('dialog-ai-plate');
+                if (!aiDlg?.open) return;
+
+                const activeEl = document.activeElement;
+                const keyField = document.getElementById('ai-inline-gemini-key');
+                const nameField = document.getElementById('ai-plate-name-input');
+                if (activeEl === keyField || e.target === keyField) {
+                    return; // allow normal text paste for API key field
+                }
+
+                const items = Array.from(e.clipboardData?.items || []);
+                const files = Array.from(e.clipboardData?.files || []);
+                let imageFile = null;
+
+                for (const item of items) {
+                    if (item.kind === 'file' && item.type && item.type.toLowerCase().startsWith('image/')) {
+                        imageFile = item.getAsFile();
+                        if (imageFile) break;
+                    }
+                }
+                if (!imageFile) {
+                    imageFile = files.find(f => f.type && f.type.toLowerCase().startsWith('image/')) || null;
+                }
+
+                if (imageFile) {
+                    e.preventDefault();
+                    processAiPlateImage(imageFile, imageFile.name || extensionFromImageMime(imageFile.type));
+                    return;
+                }
+
+                // Allow normal text paste if user focused the optional plate name field
+                if (activeEl === nameField || e.target === nameField) {
+                    return;
+                }
+
+                e.preventDefault();
+                setAiPlateError('Conteúdo inválido: só é possível colar imagens da área de transferência.');
+                showSnackbar('Só é possível colar imagens.', 'error');
+            });
+
+            document.getElementById('ai-inline-save-key-btn')?.addEventListener('click', async () => {
+                const keyEl = document.getElementById('ai-inline-gemini-key');
+                const newKey = (keyEl?.value || '').trim();
+                if (!newKey) {
+                    setAiPlateError('Informe uma chave válida da API do Google Gemini.');
+                    return;
+                }
+                try {
+                    const updated = await API.auth.updatePreferences({ gemini_api_key: newKey });
+                    state.user = updated;
+                    if (keyEl) keyEl.value = '';
+                    updateAiKeyBannerVisibility();
+                    setAiPlateError('');
+                    showSnackbar('Chave Gemini salva! Agora cole a imagem do fatiador.', 'check_circle');
+                } catch (err) {
+                    setAiPlateError(err?.message || 'Erro ao salvar chave Gemini.');
+                }
+            });
 
             // Save & Export CTAs
             document.getElementById('btn-save-project')?.addEventListener('click', () => saveCurrentProject());

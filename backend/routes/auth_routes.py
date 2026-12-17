@@ -3,9 +3,31 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend import models, schemas
+from backend.config import get_server_gemini_api_key
 from backend.auth import hash_password, verify_password, create_access_token, get_current_user
 
 router = APIRouter(prefix="/api/auth", tags=["Autenticação"])
+
+
+def mask_api_key(raw_key: str | None) -> str | None:
+    key = (raw_key or "").strip()
+    if not key:
+        return None
+    if len(key) >= 10:
+        return f"{key[:4]}••••{key[-4:]}"
+    return "••••"
+
+
+def build_user_response(user: models.User) -> schemas.UserResponse:
+    res = schemas.UserResponse.model_validate(user)
+    raw_user_key = (getattr(user, "gemini_api_key", None) or "").strip()
+    has_user_key = bool(raw_user_key)
+    server_configured = bool(get_server_gemini_api_key())
+    res.has_gemini_api_key = has_user_key
+    res.gemini_api_key_masked = mask_api_key(raw_user_key)
+    res.server_gemini_configured = server_configured
+    res.ai_available = has_user_key or server_configured
+    return res
 
 @router.post("/register", response_model=schemas.TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: schemas.UserRegister, db: Session = Depends(get_db)):
@@ -34,7 +56,7 @@ def register(user_in: schemas.UserRegister, db: Session = Depends(get_db)):
     return schemas.TokenResponse(
         access_token=token,
         token_type="bearer",
-        user=schemas.UserResponse.model_validate(new_user)
+        user=build_user_response(new_user)
     )
 
 @router.post("/login", response_model=schemas.TokenResponse)
@@ -51,12 +73,12 @@ def login(login_in: schemas.UserLogin, db: Session = Depends(get_db)):
     return schemas.TokenResponse(
         access_token=token,
         token_type="bearer",
-        user=schemas.UserResponse.model_validate(user)
+        user=build_user_response(user)
     )
 
 @router.get("/me", response_model=schemas.UserResponse)
 def get_me(current_user: models.User = Depends(get_current_user)):
-    return schemas.UserResponse.model_validate(current_user)
+    return build_user_response(current_user)
 
 @router.put("/preferences", response_model=schemas.UserResponse)
 def update_preferences(
@@ -65,9 +87,13 @@ def update_preferences(
     db: Session = Depends(get_db)
 ):
     update_data = prefs.model_dump(exclude_unset=True)
+    if "gemini_api_key" in update_data:
+        cleaned_key = (update_data["gemini_api_key"] or "").strip()
+        update_data["gemini_api_key"] = cleaned_key or None
+
     for field, value in update_data.items():
         setattr(current_user, field, value)
 
     db.commit()
     db.refresh(current_user)
-    return schemas.UserResponse.model_validate(current_user)
+    return build_user_response(current_user)

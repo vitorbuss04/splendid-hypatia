@@ -65,6 +65,12 @@ class UserPreferencesUpdate(BaseModel):
     theme_mode: Optional[Literal["system", "light", "dark"]] = None
     theme_seed_color: Optional[str] = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
     profile_photo: Optional[str] = None
+    pdf_show_item_prices: Optional[bool] = None
+    pdf_show_material: Optional[bool] = None
+    pdf_show_print_time: Optional[bool] = None
+    pdf_bom_display: Optional[Literal["hidden", "included", "priced"]] = None
+    pdf_labor_display: Optional[Literal["hidden", "included", "priced"]] = None
+    gemini_api_key: Optional[str] = Field(None, max_length=500)
 
     @field_validator("profile_photo")
     @classmethod
@@ -89,6 +95,16 @@ class UserResponse(BaseModel):
     theme_mode: Optional[str] = "system"
     theme_seed_color: Optional[str] = "#2563EB"
     profile_photo: Optional[str] = None
+    pdf_show_item_prices: bool = False
+    pdf_show_material: bool = False
+    pdf_show_print_time: bool = False
+    pdf_bom_display: Literal["hidden", "included", "priced"] = "hidden"
+    pdf_labor_display: Literal["hidden", "included", "priced"] = "hidden"
+    has_gemini_api_key: bool = False
+    gemini_api_key_masked: Optional[str] = None
+    server_gemini_configured: bool = False
+    ai_available: bool = False
+    created_at: Optional[datetime.datetime] = None
     created_at: Optional[datetime.datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -493,4 +509,33 @@ class ReportDetailedResponse(BaseModel):
     failures: ReportFailureSummary = ReportFailureSummary()
     clients: List[ReportClientItem] = []
     projects: List[ProjectListItem] = []
+
+
+# ----------------- AI Slicer Image Parsing Schemas -----------------
+
+class ParsedAIPlateItem(BaseModel):
+    name: Optional[str] = None
+    print_time_hours: float = 0.0
+    hours: int = 0
+    minutes: int = 0
+    part_weight_g: float = 0.0
+    purge_weight_g: float = 0.0
+    model_filament_g: Optional[float] = None
+    quantity: int = 1
+    filament_material: Optional[str] = None
+    slicer_filament_profile: Optional[str] = None
+    printer_name: Optional[str] = None
+
+
+class ParsePlateImageResponse(BaseModel):
+    detected_slicer: Optional[str] = None
+    plates: List[ParsedAIPlateItem] = []
+
+
+class AIStatusResponse(BaseModel):
+    ai_available: bool
+    has_user_key: bool
+    server_gemini_configured: bool
+    gemini_api_key_masked: Optional[str] = None
+    model: str
 

@@ -24,8 +24,9 @@ const API = {
 
     async request(url, options = {}) {
         const token = this.getToken();
+        const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
         const headers = {
-            "Content-Type": "application/json",
+            ...(isFormData ? {} : { "Content-Type": "application/json" }),
             ...(options.headers || {}),
         };
 
@@ -249,6 +250,19 @@ const API = {
             const token = API.getToken();
             const tokenParam = token ? `&token=${encodeURIComponent(token)}` : '';
             window.open(`/preview.html?project_id=${projectId}&type=${type}${tokenParam}`, '_blank');
+        }
+    },
+
+    // AI Slicer Image Parsing endpoints
+    ai: {
+        getStatus: () => API.request("/api/ai/status"),
+        parsePlateImage(imageBlob, filename = "clipboard-image.png") {
+            const formData = new FormData();
+            formData.append("image", imageBlob, filename);
+            return API.request("/api/ai/parse-plate-image", {
+                method: "POST",
+                body: formData,
+            });
         }
     }
 };

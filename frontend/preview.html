@@ -119,6 +119,57 @@
         </div>
     </header>
 
+    <!-- Client PDF Customization Bar (Anti-Questioning Quick Toggles) -->
+    <div id="client-pdf-options-bar" style="display: none;" class="bg-slate-900/95 border-b border-slate-800 px-4 sm:px-6 py-2 flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Exibição no Orçamento:
+            </span>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200 hover:text-white select-none" title="Rateia margem e impostos para exibir valor unitário e subtotal por peça">
+                <input type="checkbox" id="opt-show-item-prices" onchange="onPdfOptionChange()" class="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer">
+                <span>Preço por Item</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200 hover:text-white select-none" title="Mostra ou oculta a coluna Material (PLA, PETG, etc.)">
+                <input type="checkbox" id="opt-show-material" onchange="onPdfOptionChange()" class="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer">
+                <span>Material</span>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-200 hover:text-white select-none" title="Mostra ou oculta o tempo estimado de impressão">
+                <input type="checkbox" id="opt-show-print-time" onchange="onPdfOptionChange()" class="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer">
+                <span>Tempo Est.</span>
+            </label>
+
+            <div class="inline-flex items-center gap-1.5">
+                <span class="text-slate-400">BOM:</span>
+                <select id="opt-bom-display" onchange="onPdfOptionChange()" class="bg-slate-800 border border-slate-700 text-slate-200 rounded-md px-2 py-1 text-xs focus:outline-none focus:border-blue-500">
+                    <option value="hidden">Oculto (Diluído)</option>
+                    <option value="included">Incluso (s/ preço)</option>
+                    <option value="priced">Valor comercial</option>
+                </select>
+            </div>
+
+            <div class="inline-flex items-center gap-1.5">
+                <span class="text-slate-400">CAD/Pós:</span>
+                <select id="opt-labor-display" onchange="onPdfOptionChange()" class="bg-slate-800 border border-slate-700 text-slate-200 rounded-md px-2 py-1 text-xs focus:outline-none focus:border-blue-500">
+                    <option value="hidden">Oculto (Diluído)</option>
+                    <option value="included">Incluso (s/ horas)</option>
+                    <option value="priced">Valor comercial</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button type="button" id="btn-shield-preset" onclick="applyShieldedPreset()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-md text-[11px] font-medium transition-colors flex items-center gap-1" title="Restaurar para Pacote Fechado (oculta tempo, material, BOM e CAD/Pós)">
+                <i data-lucide="shield" class="w-3 h-3 text-emerald-400"></i> Modo Blindado
+            </button>
+            <button type="button" id="btn-save-pdf-defaults" onclick="savePreviewDefaults()" class="px-2.5 py-1 bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/30 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1" title="Salvar esta combinação como padrão da oficina">
+                <i data-lucide="bookmark-check" class="w-3 h-3"></i> Salvar Padrão
+            </button>
+        </div>
+    </div>
+
     <!-- Main Viewer Area -->
     <main class="flex-1 relative bg-slate-900 flex items-center justify-center">
         <!-- Loading State -->
@@ -135,7 +186,7 @@
             <h3 class="text-sm font-bold text-white" id="error-title">Erro ao carregar documento</h3>
             <p class="text-xs text-slate-400" id="error-msg">Não foi possível carregar a visualização do PDF.</p>
             <div class="flex gap-2 mt-2">
-                <button onclick="loadPdf()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded text-xs font-medium">Tentar Novamente</button>
+                <button onclick="loadPdf(hasManualOverride)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded text-xs font-medium">Tentar Novamente</button>
             </div>
         </div>
 
@@ -145,7 +196,10 @@
 
     <script>
         let currentBlob = null;
+        let currentBlobUrl = null;
         let currentFilename = 'orcamento.pdf';
+        let activeLoadSeq = 0;
+        let hasManualOverride = false;
 
         function getParams() {
             const sp = new URLSearchParams(window.location.search);
@@ -156,8 +210,136 @@
             };
         }
 
-        async function loadPdf() {
-            const { projectId, type, token: queryToken } = getParams();
+        function getAuthToken() {
+            const { token } = getParams();
+            return token || localStorage.getItem('auth_token');
+        }
+
+        function readCurrentPdfOptions() {
+            return {
+                show_item_prices: Boolean(document.getElementById('opt-show-item-prices')?.checked),
+                show_material: Boolean(document.getElementById('opt-show-material')?.checked),
+                show_print_time: Boolean(document.getElementById('opt-show-print-time')?.checked),
+                bom_display: document.getElementById('opt-bom-display')?.value || 'hidden',
+                labor_display: document.getElementById('opt-labor-display')?.value || 'hidden',
+            };
+        }
+
+        function applyOptionsToUI(opts) {
+            const elItem = document.getElementById('opt-show-item-prices');
+            const elMat = document.getElementById('opt-show-material');
+            const elTime = document.getElementById('opt-show-print-time');
+            const elBom = document.getElementById('opt-bom-display');
+            const elLabor = document.getElementById('opt-labor-display');
+            if (elItem) elItem.checked = Boolean(opts?.pdf_show_item_prices ?? opts?.show_item_prices);
+            if (elMat) elMat.checked = Boolean(opts?.pdf_show_material ?? opts?.show_material);
+            if (elTime) elTime.checked = Boolean(opts?.pdf_show_print_time ?? opts?.show_print_time);
+            if (elBom) elBom.value = opts?.pdf_bom_display || opts?.bom_display || 'hidden';
+            if (elLabor) elLabor.value = opts?.pdf_labor_display || opts?.labor_display || 'hidden';
+        }
+
+        async function syncInitialClientPdfOptions() {
+            const { type } = getParams();
+            const bar = document.getElementById('client-pdf-options-bar');
+            if (type !== 'client') {
+                if (bar) {
+                    bar.style.display = 'none';
+                    bar.classList.remove('flex');
+                }
+                return;
+            }
+            if (bar) {
+                bar.style.display = 'flex';
+                bar.classList.add('flex');
+            }
+
+            const token = getAuthToken();
+            if (!token) return;
+            try {
+                const res = await fetch('/api/auth/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const user = await res.json();
+                    applyOptionsToUI(user);
+                    hasManualOverride = true;
+                }
+            } catch (e) {
+                // Fallback silently to backend user defaults
+            }
+        }
+
+        function onPdfOptionChange() {
+            hasManualOverride = true;
+            loadPdf(true);
+        }
+
+        function applyShieldedPreset() {
+            hasManualOverride = true;
+            applyOptionsToUI({
+                show_item_prices: false,
+                show_material: false,
+                show_print_time: false,
+                bom_display: 'hidden',
+                labor_display: 'hidden',
+            });
+            loadPdf(true);
+        }
+
+        async function savePreviewDefaults() {
+            const token = getAuthToken();
+            const btn = document.getElementById('btn-save-pdf-defaults');
+            if (!token || !btn) return;
+            const opts = readCurrentPdfOptions();
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/auth/preferences', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        pdf_show_item_prices: opts.show_item_prices,
+                        pdf_show_material: opts.show_material,
+                        pdf_show_print_time: opts.show_print_time,
+                        pdf_bom_display: opts.bom_display,
+                        pdf_labor_display: opts.labor_display,
+                    })
+                });
+                if (res.ok) {
+                    const updated = await res.json();
+                    localStorage.setItem('user_profile', JSON.stringify(updated));
+                    btn.innerHTML = '<i data-lucide="check" class="w-3 h-3 text-emerald-400"></i> Padrão Salvo';
+                    if (window.lucide) lucide.createIcons();
+                    setTimeout(() => {
+                        btn.innerHTML = origHtml;
+                        if (window.lucide) lucide.createIcons();
+                    }, 2000);
+                } else {
+                    btn.innerHTML = '<i data-lucide="alert-triangle" class="w-3 h-3 text-rose-400"></i> Erro ao salvar';
+                    if (window.lucide) lucide.createIcons();
+                    setTimeout(() => {
+                        btn.innerHTML = origHtml;
+                        if (window.lucide) lucide.createIcons();
+                    }, 2000);
+                }
+            } catch (e) {
+                btn.innerHTML = '<i data-lucide="alert-triangle" class="w-3 h-3 text-rose-400"></i> Erro ao salvar';
+                if (window.lucide) lucide.createIcons();
+                setTimeout(() => {
+                    btn.innerHTML = origHtml;
+                    if (window.lucide) lucide.createIcons();
+                }, 2000);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function loadPdf(useUiOverrides = false) {
+            const seq = ++activeLoadSeq;
+            const { projectId, type } = getParams();
             const loading = document.getElementById('loading-state');
             const errorState = document.getElementById('error-state');
             const frame = document.getElementById('pdf-frame');
@@ -177,6 +359,8 @@
             loading.classList.remove('hidden');
             errorState.classList.add('hidden');
             frame.classList.add('hidden');
+            btnDownload.disabled = true;
+            btnPrint.disabled = true;
 
             const isTechnical = type === 'technical';
             docBadge.innerText = isTechnical ? 'Ficha Técnica de Produção' : 'Orçamento Cliente';
@@ -184,8 +368,21 @@
                 ? 'hidden sm:inline-flex text-[10px] px-2 py-0.5 rounded-full font-medium border bg-purple-900/40 text-purple-300 border-purple-700/50'
                 : 'hidden sm:inline-flex text-[10px] px-2 py-0.5 rounded-full font-medium border bg-blue-900/40 text-blue-300 border-blue-700/50';
 
-            const token = queryToken || localStorage.getItem('auth_token');
-            const url = `/api/projects/${projectId}/pdf?type=${type}&disposition=inline${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+            const token = getAuthToken();
+            const qs = new URLSearchParams({
+                type,
+                disposition: 'inline',
+            });
+            if (token) qs.set('token', token);
+            if (!isTechnical && useUiOverrides) {
+                const opts = readCurrentPdfOptions();
+                qs.set('show_item_prices', String(opts.show_item_prices));
+                qs.set('show_material', String(opts.show_material));
+                qs.set('show_print_time', String(opts.show_print_time));
+                qs.set('bom_display', opts.bom_display);
+                qs.set('labor_display', opts.labor_display);
+            }
+            const url = `/api/projects/${projectId}/pdf?${qs.toString()}`;
 
             try {
                 const res = await fetch(url, {
@@ -193,6 +390,8 @@
                         ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                     }
                 });
+
+                if (seq !== activeLoadSeq) return;
 
                 if (!res.ok) {
                     if (res.status === 401) {
@@ -212,8 +411,13 @@
                 }
 
                 currentBlob = await res.blob();
-                const blobUrl = URL.createObjectURL(currentBlob);
-                frame.src = blobUrl;
+                if (seq !== activeLoadSeq) return;
+
+                if (currentBlobUrl) {
+                    URL.revokeObjectURL(currentBlobUrl);
+                }
+                currentBlobUrl = URL.createObjectURL(currentBlob);
+                frame.src = currentBlobUrl;
 
                 docTitle.innerText = isTechnical ? 'Ficha Técnica de Produção' : 'Orçamento Comercial';
                 docSubtitle.innerText = `Arquivo: ${currentFilename}`;
@@ -224,6 +428,7 @@
                 btnDownload.disabled = false;
                 btnPrint.disabled = false;
             } catch (err) {
+                if (seq !== activeLoadSeq) return;
                 loading.classList.add('hidden');
                 errorState.classList.remove('hidden');
                 document.getElementById('error-msg').innerText = err.message || 'Erro de conexão.';
@@ -253,9 +458,11 @@
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
             if (window.lucide) lucide.createIcons();
-            loadPdf();
+            await syncInitialClientPdfOptions();
+            if (window.lucide) lucide.createIcons();
+            await loadPdf(hasManualOverride);
         });
     </script>
 </body>
