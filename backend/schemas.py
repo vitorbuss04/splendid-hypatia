@@ -308,6 +308,8 @@ class ProjectBase(BaseModel):
     post_process_hours: float = Field(0.0, ge=0)
     post_process_hourly_rate: float = Field(0.0, ge=0)
     overhead_cost: float = Field(0.0, ge=0)
+    pricing_mode: Literal["margin", "fixed_price"] = "margin"
+    fixed_selling_price: Optional[float] = Field(None, ge=0)
     profit_margin_percent: float = Field(30.0, ge=0)
     tax_rate_percent: float = Field(6.0, ge=0, le=99.0)
     discount_percent: float = Field(0.0, ge=0, le=100.0)
@@ -316,6 +318,13 @@ class ProjectBase(BaseModel):
     payment_terms: Optional[str] = None
     warranty_terms: Optional[str] = None
     notes: Optional[str] = None
+
+    @field_validator("pricing_mode", mode="before")
+    @classmethod
+    def normalize_pricing_mode(cls, v: Any) -> str:
+        if v is None or str(v).strip() == "":
+            return "margin"
+        return str(v).strip().lower()
 
 class ProjectCreate(ProjectBase):
     plates: Optional[List[PlateCreate]] = None
@@ -333,6 +342,8 @@ class ProjectUpdate(BaseModel):
     post_process_hours: Optional[float] = Field(None, ge=0)
     post_process_hourly_rate: Optional[float] = Field(None, ge=0)
     overhead_cost: Optional[float] = Field(None, ge=0)
+    pricing_mode: Optional[Literal["margin", "fixed_price"]] = None
+    fixed_selling_price: Optional[float] = Field(None, ge=0)
     profit_margin_percent: Optional[float] = Field(None, ge=0)
     tax_rate_percent: Optional[float] = Field(None, ge=0, le=99.0)
     discount_percent: Optional[float] = Field(None, ge=0, le=100.0)
@@ -341,6 +352,13 @@ class ProjectUpdate(BaseModel):
     payment_terms: Optional[str] = None
     warranty_terms: Optional[str] = None
     notes: Optional[str] = None
+
+    @field_validator("pricing_mode", mode="before")
+    @classmethod
+    def normalize_pricing_mode(cls, v: Any) -> Optional[str]:
+        if v is None or str(v).strip() == "":
+            return None
+        return str(v).strip().lower()
     plates: Optional[List[PlateCreate]] = None
     bom_items: Optional[List[BOMItemCreate]] = None
     failure_logs: Optional[List[PlateFailureLogCreate]] = None

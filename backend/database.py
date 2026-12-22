@@ -87,6 +87,11 @@ def init_db():
                     conn.execute(text(f"ALTER TABLE {prefix}projects ADD COLUMN payment_terms VARCHAR(500)"))
                 if "warranty_terms" not in proj_cols:
                     conn.execute(text(f"ALTER TABLE {prefix}projects ADD COLUMN warranty_terms VARCHAR(500)"))
+                if "pricing_mode" not in proj_cols:
+                    conn.execute(text(f"ALTER TABLE {prefix}projects ADD COLUMN pricing_mode VARCHAR(20) DEFAULT 'margin'"))
+                if "fixed_selling_price" not in proj_cols:
+                    conn.execute(text(f"ALTER TABLE {prefix}projects ADD COLUMN fixed_selling_price FLOAT"))
+                conn.execute(text(f"UPDATE {prefix}projects SET pricing_mode = 'margin' WHERE pricing_mode IS NULL"))
             if "plates" in tables:
                 plate_cols = [c["name"] for c in inspector.get_columns("plates", schema=schema_arg)]
                 if "slicer_filament_profile" not in plate_cols:

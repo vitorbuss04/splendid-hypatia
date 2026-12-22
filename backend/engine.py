@@ -323,18 +323,35 @@ def calculate_project_summary(
         except (ValueError, TypeError):
             return default
 
+    pricing_mode_raw = str(get_attr(project, "pricing_mode", "margin") or "margin").strip().lower()
+    fixed_price_raw = get_attr(project, "fixed_selling_price", None)
+    fixed_selling_price: Optional[float] = None
+    if fixed_price_raw is not None:
+        try:
+            fixed_selling_price = max(0.0, float(fixed_price_raw))
+        except (ValueError, TypeError):
+            fixed_selling_price = None
+
+    is_fixed_price_mode = (pricing_mode_raw == "fixed_price" and fixed_selling_price is not None)
+    pricing_mode = "fixed_price" if is_fixed_price_mode else "margin"
+
     profit_margin_percent = max(0.0, _get_val("profit_margin_percent", 30.0))
     tax_rate_percent = max(0.0, min(99.0, _get_val("tax_rate_percent", 6.0)))
     discount_percent = max(0.0, min(100.0, _get_val("discount_percent", 0.0)))
     shipping_cost = max(0.0, _get_val("shipping_cost", 0.0))
 
     # Mathematical formula from user requirement:
-    # Final Selling Price = (Base Cost * (1 + profit_margin%)) / (1 - tax_rate%)
+    # Margin-based Selling Price = (Base Cost * (1 + profit_margin%)) / (1 - tax_rate%)
     tax_divisor = max(0.01, 1.0 - (tax_rate_percent / 100.0))
     if base_cost > 0:
-        suggested_price = round((base_cost * (1.0 + (profit_margin_percent / 100.0))) / tax_divisor, 2)
+        margin_based_suggested_price = round((base_cost * (1.0 + (profit_margin_percent / 100.0))) / tax_divisor, 2)
     else:
-        suggested_price = 0.0
+        margin_based_suggested_price = 0.0
+
+    if is_fixed_price_mode:
+        suggested_price = round(fixed_selling_price, 2)
+    else:
+        suggested_price = margin_based_suggested_price
 
     discount_amount = round(suggested_price * (discount_percent / 100.0), 2)
     subtotal_after_discount = round(suggested_price - discount_amount, 2)
@@ -430,6 +447,9 @@ def calculate_project_summary(
         "overhead_cost": round(overhead_cost, 2),
         # Totals and Pricing
         "base_cost": round(base_cost, 2),
+        "pricing_mode": pricing_mode,
+        "fixed_selling_price": round(fixed_selling_price, 2) if is_fixed_price_mode else None,
+        "margin_based_suggested_price": round(margin_based_suggested_price, 2),
         "profit_margin_percent": round(profit_margin_percent, 2),
         "tax_rate_percent": round(tax_rate_percent, 2),
         "suggested_price": round(suggested_price, 2),

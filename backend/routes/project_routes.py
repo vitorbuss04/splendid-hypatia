@@ -632,6 +632,8 @@ def duplicate_project(
         post_process_hours=orig.post_process_hours,
         post_process_hourly_rate=orig.post_process_hourly_rate,
         overhead_cost=orig.overhead_cost,
+        pricing_mode=orig.pricing_mode or "margin",
+        fixed_selling_price=orig.fixed_selling_price,
         profit_margin_percent=orig.profit_margin_percent,
         tax_rate_percent=orig.tax_rate_percent,
         discount_percent=orig.discount_percent,

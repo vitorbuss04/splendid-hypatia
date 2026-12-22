@@ -112,6 +112,8 @@ class Project(Base):
 
     # Overhead, margin, tax and commercial adjustments
     overhead_cost = Column(Float, default=0.0)  # Fixed or indirect cost (packaging, operational)
+    pricing_mode = Column(String(20), nullable=False, default="margin")  # margin | fixed_price
+    fixed_selling_price = Column(Float, nullable=True, default=None)  # Fixed product price (pre-discount, excl. shipping)
     profit_margin_percent = Column(Float, default=30.0)  # %
     tax_rate_percent = Column(Float, default=6.0)  # %
     discount_percent = Column(Float, default=0.0)  # %
