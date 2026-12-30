@@ -1107,6 +1107,26 @@ def test_plate_failure_logs_api(client, make_user):
     assert len(get_res2.json()["failure_logs"]) == 0
 
 
+def test_slicer_filament_profile_in_plate_summaries(client, make_user):
+    headers = make_user()["headers"]
+    profile = "Bambu PLA Basic @BBL X1C"
+    created = client.post("/api/projects", json={
+        "name": "Projeto com perfis",
+        "plates": [
+            {"name": "Importada", "slicer_filament_profile": profile},
+            {"name": "Manual"},
+        ],
+    }, headers=headers)
+    assert created.status_code == 201
+    path = f"/api/projects/{created.json()['id']}"
+    project = client.get(path, headers=headers)
+    summary = client.get(f"{path}/summary", headers=headers)
+    assert project.status_code == summary.status_code == 200
+    for data in (project.json()["summary"], summary.json()):
+        profiles = {p["name"]: p["slicer_filament_profile"] for p in data["plates_details"]}
+        assert profiles == {"Importada": profile, "Manual": None}
+
+
 def test_plate_parts_per_plate_batch_persistence(client, make_user):
     """Verify parts_per_plate persists when creating and updating project plates."""
     user = make_user()

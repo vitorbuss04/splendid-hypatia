@@ -123,6 +123,16 @@ def test_plate_cost_custom_overrides_when_no_device():
     assert res["unit_machine_cost"] == 10.00
     assert res["total_cost"] == 17.50
 
+@pytest.mark.parametrize("plate, expected", [
+    ({"slicer_filament_profile": "Prusament PETG @MK4"}, "Prusament PETG @MK4"),
+    ({"slicer_filament_profile": ""}, None),
+    ({"slicer_filament_profile": None}, None),
+    ({}, None),
+])
+def test_plate_cost_slicer_filament_profile(plate, expected):
+    assert calculate_plate_cost(plate)["slicer_filament_profile"] == expected
+
+
 def test_project_summary_complete_calculation():
     project = {
         "name": "Projeto Completo",

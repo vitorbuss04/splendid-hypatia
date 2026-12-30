@@ -128,6 +128,7 @@ def calculate_plate_cost(
         "printer_name": printer_name,
         "filament_name": filament_name,
         "filament_material": filament_material,
+        "slicer_filament_profile": str(get_attr(plate, "slicer_filament_profile", "") or "") or None,
         "cost_per_gram": round(cost_per_gram, 4),
         "machine_hourly_rate": round(machine_hourly_rate, 4),
         "unit_print_time_hours": round(print_time_hours, 2),
